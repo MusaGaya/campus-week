@@ -1,159 +1,116 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { CATEGORIES, createAnnouncement, deleteAnnouncement, formatTimestamp, getAnnouncements } from './data.js';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Bar, Line, Doughnut } from 'react-chartjs-2';
+import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, PointElement, LineElement, ArcElement, Tooltip, Legend, Filler } from 'chart.js';
+import { downloadResults, getResults, gradeColor, gradePoints } from './data.js';
 
-const categoryIcons = { Academic: '▤', Events: '✳', General: '◉' };
+ChartJS.register(CategoryScale, LinearScale, BarElement, PointElement, LineElement, ArcElement, Tooltip, Legend, Filler);
 
-function AnnouncementCard({ announcement, adminMode, onDelete }) {
-  const category = announcement.category || 'General';
-  return (
-    <article className="announcement-card transition-transform duration-200">
-      <div className="card-accent" />
-      <div className="card-content">
-        <div className="card-meta">
-          <span className={`category-pill category-${category.toLowerCase()}`}>
-            <span>{categoryIcons[category] || '◉'}</span>{category}
-          </span>
-          <time dateTime={announcement.createdAt}>{formatTimestamp(announcement.createdAt)}</time>
-        </div>
-        <h3>{announcement.title}</h3>
-        <p className="announcement-copy">{announcement.content}</p>
-        <div className="card-footer">
-          <div className="author-avatar">{(announcement.author || 'C').trim().charAt(0).toUpperCase()}</div>
-          <span>Posted by <strong>{announcement.author || 'Campus Admin'}</strong></span>
-          {adminMode && <button className="delete-button" onClick={() => onDelete(announcement.id)} aria-label={`Delete ${announcement.title}`}>Delete</button>}
-        </div>
-      </div>
-    </article>
-  );
+const semesters = ['All semesters', '2025/2026 First', '2025/2026 Second', '2024/2025 First', '2024/2025 Second'];
+const courses = ['All courses', 'CSC 301', 'CSC 303', 'CSC 305', 'CSC 307', 'MTH 301', 'GST 301', 'CSC 302', 'CSC 304'];
+
+function StatCard({ label, value, note, icon }) {
+  return <article className="stat-card"><div className="stat-top"><span>{label}</span><span className="stat-icon">{icon}</span></div><strong>{value}</strong><small>{note}</small></article>;
 }
 
-function AdminForm({ onClose, onSubmit, saving }) {
-  const [form, setForm] = useState({ title: '', content: '', category: 'Academic', author: '' });
-  const [error, setError] = useState('');
-  const change = (event) => setForm((current) => ({ ...current, [event.target.name]: event.target.value }));
-  const submit = async (event) => {
-    event.preventDefault();
-    if (form.title.trim().length < 4 || form.content.trim().length < 12) {
-      setError('Add a clear title and a little more detail before publishing.');
-      return;
-    }
-    if (!form.author.trim()) {
-      setError('Please enter the office or person posting this announcement.');
-      return;
-    }
-    setError('');
-    await onSubmit({ ...form, title: form.title.trim(), content: form.content.trim(), author: form.author.trim(), createdAt: new Date().toISOString() });
-  };
-  return (
-    <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <section className="admin-modal" role="dialog" aria-modal="true" aria-labelledby="admin-title">
-        <div className="modal-heading">
-          <div><span className="eyebrow">ADMINISTRATION</span><h2 id="admin-title">Post an update<span>.</span></h2><p>Share an announcement with the campus community.</p></div>
-          <button className="icon-close transition-transform duration-200 hover:rotate-90" onClick={onClose} aria-label="Close form">×</button>
-        </div>
-        <form onSubmit={submit}>
-          <label htmlFor="announcement-title">Announcement title</label>
-          <input id="announcement-title" name="title" value={form.title} onChange={change} placeholder="e.g. Registration deadline extended" maxLength="100" required />
-          <label htmlFor="announcement-content">Details</label>
-          <textarea id="announcement-content" name="content" value={form.content} onChange={change} placeholder="Write the important information students need to know…" rows="5" maxLength="500" required />
-          <div className="form-row">
-            <div><label htmlFor="announcement-category">Category</label><select id="announcement-category" name="category" value={form.category} onChange={change}>{CATEGORIES.map((category) => <option key={category}>{category}</option>)}</select></div>
-            <div><label htmlFor="announcement-author">Posted by</label><input id="announcement-author" name="author" value={form.author} onChange={change} placeholder="e.g. Student Affairs" maxLength="45" required /></div>
-          </div>
-          {error && <p className="form-error" role="alert">{error}</p>}
-          <div className="modal-actions"><button type="button" className="button-quiet" onClick={onClose}>Cancel</button><button type="submit" className="button-primary" disabled={saving}>{saving ? 'Publishing…' : 'Publish announcement'} <span>↗</span></button></div>
-        </form>
-      </section>
-    </div>
-  );
-}
-
-export default function App() {
-  const [announcements, setAnnouncements] = useState([]);
-  const [category, setCategory] = useState('All');
+function App() {
+  const [results, setResults] = useState([]);
+  const [semester, setSemester] = useState('All semesters');
+  const [course, setCourse] = useState('All courses');
   const [search, setSearch] = useState('');
-  const [adminMode, setAdminMode] = useState(false);
-  const [formOpen, setFormOpen] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [lastUpdated, setLastUpdated] = useState(new Date());
-  const [dataSource, setDataSource] = useState('Checking connection');
+  const [source, setSource] = useState('Loading results');
   const [notice, setNotice] = useState('');
 
-  const refresh = useCallback(async (showLoading = false) => {
-    if (showLoading) setLoading(true);
-    const result = await getAnnouncements();
-    setAnnouncements(result.items);
-    setDataSource(result.source === 'json-server' ? 'Connected to JSON Server' : 'Saved on this device');
-    setLastUpdated(new Date());
-    setLoading(false);
+  useEffect(() => {
+    let active = true;
+    getResults().then((data) => {
+      if (!active) return;
+      setResults(data.items);
+      setSource(data.source === 'api' ? 'API connected' : 'Sample data · local mode');
+      setLoading(false);
+    });
+    return () => { active = false; };
   }, []);
 
-  useEffect(() => {
-    refresh(true);
-    const intervalId = window.setInterval(() => refresh(false), 15000);
-    return () => window.clearInterval(intervalId);
-  }, [refresh]);
+  const visible = useMemo(() => results.filter((item) => {
+    const matchesSemester = semester === 'All semesters' || item.semester === semester;
+    const matchesCourse = course === 'All courses' || item.courseCode === course;
+    const q = search.trim().toLowerCase();
+    const matchesSearch = !q || [item.courseCode, item.courseTitle, item.semester, item.grade, item.score].some((v) => String(v).toLowerCase().includes(q));
+    return matchesSemester && matchesCourse && matchesSearch;
+  }), [results, semester, course, search]);
 
-  const visibleAnnouncements = useMemo(() => announcements
-    .filter((item) => category === 'All' || item.category === category)
-    .filter((item) => {
-      const query = search.trim().toLowerCase();
-      return !query || [item.title, item.content, item.author, item.category].some((value) => String(value || '').toLowerCase().includes(query));
-    })
-    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)), [announcements, category, search]);
+  const average = visible.length ? visible.reduce((sum, item) => sum + Number(item.score), 0) / visible.length : 0;
+  const gpa = visible.length ? visible.reduce((sum, item) => sum + gradePoints(item.grade), 0) / visible.length : 0;
+  const passed = visible.filter((item) => gradePoints(item.grade) > 0).length;
+  const passRate = visible.length ? Math.round((passed / visible.length) * 100) : 0;
+  const distribution = ['A', 'B', 'C', 'D', 'E', 'F'].map((grade) => visible.filter((item) => item.grade === grade).length);
 
-  const handlePublish = async (payload) => {
-    setSaving(true);
-    try {
-      await createAnnouncement(payload);
-      await refresh(false);
-      setFormOpen(false);
-      setNotice('Announcement published successfully.');
-    } finally { setSaving(false); }
+  const trendLabels = [...new Set(results.map((item) => item.semester))].reverse();
+  const trendValues = trendLabels.map((label) => {
+    const group = results.filter((item) => item.semester === label);
+    return group.length ? Number((group.reduce((sum, item) => sum + gradePoints(item.grade), 0) / group.length).toFixed(2)) : 0;
+  });
+
+  const chartOptions = {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false }, tooltip: { backgroundColor: '#172c28', padding: 12, titleFont: { family: 'DM Sans' }, bodyFont: { family: 'DM Sans' } } },
+    scales: { x: { grid: { display: false }, ticks: { color: '#87948e', font: { family: 'DM Sans', size: 10 } } }, y: { beginAtZero: true, max: 5, grid: { color: '#edf0ed' }, ticks: { color: '#87948e', stepSize: 1, font: { size: 10 } } } }
   };
 
-  const handleDelete = async (id) => {
-    if (!window.confirm('Delete this announcement from the noticeboard?')) return;
-    const remaining = await deleteAnnouncement(id);
-    setAnnouncements(remaining);
-    setNotice('Announcement deleted.');
+  const handleExport = () => {
+    downloadResults(visible);
+    setNotice('Your CSV report has been downloaded.');
+    window.setTimeout(() => setNotice(''), 2800);
   };
-
-  useEffect(() => {
-    if (!notice) return undefined;
-    const timeout = window.setTimeout(() => setNotice(''), 3200);
-    return () => window.clearTimeout(timeout);
-  }, [notice]);
-
-  const updatedLabel = lastUpdated.toLocaleTimeString('en', { hour: 'numeric', minute: '2-digit' });
 
   return (
     <div className="app-shell">
-      <header className="site-header">
-        <a className="brand" href="#home" aria-label="Campus Noticeboard home"><span className="brand-symbol">N<span>.</span></span><span className="brand-copy">CAMPUS<span>NOTICEBOARD</span></span></a>
-        <div className="header-right"><span className="campus-label"><span className="online-dot" /> CAMPUS UPDATES</span><button className={`admin-toggle transition-colors duration-200 ${adminMode ? 'admin-active' : ''}`} onClick={() => setAdminMode((current) => !current)}>{adminMode ? 'Admin mode on' : 'Admin access'} <span>⌄</span></button></div>
-      </header>
+      <aside className="sidebar">
+        <a className="brand" href="#top"><span className="brand-mark">S<span>.</span></span><span>SMART<span>RESULTS VIEWER</span></span></a>
+        <div className="side-label">WORKSPACE</div>
+        <a className="side-link active" href="#overview"><span>▦</span> Overview</a>
+        <a className="side-link" href="#results"><span>▤</span> My results</a>
+        <a className="side-link" href="#performance"><span>⌁</span> Performance</a>
+        <div className="sidebar-bottom"><div className="avatar">MK</div><div><strong>Student account</strong><small>Academic dashboard</small></div></div>
+      </aside>
 
-      <main id="home">
-        <section className="hero">
-          <div className="hero-copy"><div className="hero-kicker"><span /> YOUR CAMPUS. YOUR COMMUNITY.</div><h1>Good things<br />happen <em>here.</em></h1><p>Stay in the loop with the latest announcements, campus events and important updates.</p><div className="hero-bottom"><span className="hero-index">01 <i /> THE NOTICEBOARD</span><span className="hero-scroll">SCROLL TO EXPLORE ↓</span></div></div>
-          <div className="hero-art" aria-hidden="true"><div className="art-circle circle-one" /><div className="art-circle circle-two" /><div className="art-note note-one"><span>✳</span><b>STAY<br />INFORMED</b></div><div className="art-note note-two"><span>↗</span><b>WHAT'S<br />HAPPENING</b></div><div className="art-center"><span className="art-center-small">CAMPUS</span><strong>BOARD</strong><span className="art-center-line" /><span className="art-center-bottom">UPDATES THAT MATTER</span></div><div className="art-spark">✳</div></div>
+      <main className="main-content" id="top">
+        <header className="topbar"><div><span className="breadcrumb">STUDENT PORTAL /</span> <strong>ACADEMIC OVERVIEW</strong></div><div className="topbar-right"><span className="status-dot" /> {source}<span className="profile-chip">MK</span></div></header>
+        <section className="welcome" id="overview"><div><span className="eyebrow">YOUR ACADEMIC SNAPSHOT</span><h1>Results overview<span>.</span></h1><p>Track your progress, review course grades and see how your performance is changing.</p></div><button className="export-btn" onClick={handleExport} disabled={!visible.length}>↓ <span>Export CSV</span></button></section>
+
+        <section className="filters" aria-label="Filter results">
+          <label className="search-field"><span>⌕</span><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search course, code or grade..." /></label>
+          <select value={semester} onChange={(e) => setSemester(e.target.value)} aria-label="Filter by semester">{semesters.map((s) => <option key={s}>{s}</option>)}</select>
+          <select value={course} onChange={(e) => setCourse(e.target.value)} aria-label="Filter by course">{courses.map((c) => <option key={c}>{c}</option>)}</select>
+          <button className="reset-btn" onClick={() => { setSemester('All semesters'); setCourse('All courses'); setSearch(''); }}>Reset</button>
         </section>
 
-        <section className="notice-section" aria-labelledby="feed-title">
-          <div className="section-top"><div><span className="eyebrow">THE LATEST FROM AROUND CAMPUS</span><h2 id="feed-title">Noticeboard<span>.</span></h2></div><div className="feed-status"><span className="online-dot" /> AUTO-REFRESH ON <small>· 15 SEC</small></div></div>
-          <div className="notice-controls"><div className="category-tabs" aria-label="Filter announcements by category"><button className={category === 'All' ? 'tab-active' : ''} onClick={() => setCategory('All')}>All updates <span>{announcements.length}</span></button>{CATEGORIES.map((name) => <button key={name} className={category === name ? 'tab-active' : ''} onClick={() => setCategory(name)}>{name}</button>)}</div><div className="search-and-admin"><label className="search-box"><span>⌕</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search announcements…" aria-label="Search announcements" /><kbd>⌘ K</kbd></label>{adminMode && <button className="button-primary post-button" onClick={() => setFormOpen(true)}>＋ New post</button>}</div></div>
-          <div className="feed-caption"><span>SHOWING {visibleAnnouncements.length} {visibleAnnouncements.length === 1 ? 'ANNOUNCEMENT' : 'ANNOUNCEMENTS'}</span><span>LAST CHECKED {updatedLabel.toUpperCase()}</span></div>
+        {loading ? <div className="loading">Loading your academic results…</div> : <>
+          <section className="stats-grid">
+            <StatCard label="COURSES SHOWN" value={visible.length} note="Based on current filters" icon="▤" />
+            <StatCard label="AVERAGE SCORE" value={visible.length ? average.toFixed(1) + '%' : '—'} note="Across selected courses" icon="◒" />
+            <StatCard label="ESTIMATED GPA" value={visible.length ? gpa.toFixed(2) : '—'} note="5-point grading scale" icon="⌁" />
+            <StatCard label="PASS RATE" value={visible.length ? passRate + '%' : '—'} note="Grades A to E" icon="✓" />
+          </section>
 
-          {loading ? <div className="loading-state"><span className="loading-spinner animate-spin" /> Loading campus updates…</div> : visibleAnnouncements.length ? <div className="announcement-grid">{visibleAnnouncements.map((item) => <AnnouncementCard key={item.id} announcement={item} adminMode={adminMode} onDelete={handleDelete} />)}</div> : <div className="empty-state"><span>✳</span><h3>No announcements found.</h3><p>Try another search or choose a different category.</p><button onClick={() => { setSearch(''); setCategory('All'); }}>Clear filters</button></div>}
-        </section>
+          <section className="analytics-grid" id="performance">
+            <article className="panel trend-panel"><div className="panel-heading"><div><span className="eyebrow">ACADEMIC PROGRESS</span><h2>GPA performance</h2></div><span className="panel-tag">BY SEMESTER</span></div><div className="chart-wrap"><Line data={{ labels: trendLabels, datasets: [{ data: trendValues, borderColor: '#34765e', backgroundColor: 'rgba(52,118,94,.10)', fill: true, tension: .35, pointRadius: 4, pointBackgroundColor: '#34765e', borderWidth: 2.5 }] }} options={chartOptions} /></div></article>
+            <article className="panel distribution-panel"><div className="panel-heading"><div><span className="eyebrow">GRADE BREAKDOWN</span><h2>Grade distribution</h2></div></div><div className="chart-wrap doughnut-wrap"><Doughnut data={{ labels: ['A', 'B', 'C', 'D', 'E', 'F'], datasets: [{ data: distribution, backgroundColor: ['#26734d', '#5a9b72', '#9bbd83', '#e4bd65', '#e48d54', '#c95d55'], borderWidth: 3, borderColor: '#fff' }] }} options={{ responsive: true, maintainAspectRatio: false, cutout: '68%', plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 7, padding: 13, color: '#718078', font: { size: 10 } } } } }} /></div></article>
+          </section>
+
+          <section className="panel results-panel" id="results"><div className="panel-heading results-heading"><div><span className="eyebrow">ACADEMIC RECORD</span><h2>Course results <span className="count-pill">{visible.length}</span></h2></div><span className="table-note">DEMO STUDENT DATA</span></div>
+            <div className="table-scroll"><table><thead><tr><th>COURSE</th><th>SEMESTER</th><th>CREDIT UNITS</th><th>SCORE</th><th>GRADE</th><th>GRADE POINT</th></tr></thead><tbody>
+              {visible.map((item) => <tr key={item.id}><td><strong>{item.courseCode}</strong><small>{item.courseTitle}</small></td><td>{item.semester}</td><td>{item.units}</td><td><strong>{item.score}%</strong></td><td><span className="grade-badge" style={{ color: gradeColor(item.grade), background: gradeColor(item.grade) + '16' }}>{item.grade}</span></td><td>{gradePoints(item.grade).toFixed(1)}</td></tr>)}
+            </tbody></table>{!visible.length && <div className="empty">No results match those filters. Try changing your search.</div>}</div>
+            <div className="table-footer"><span>Showing {visible.length} of {results.length} course records</span><span>Grade scale: A (70–100) · B (60–69) · C (50–59) · D (45–49) · E (40–44) · F (0–39)</span></div>
+          </section>
+          <p className="disclaimer">This dashboard uses sample academic records for demonstration. It is not connected to an official university student portal.</p>
+        </>}
+        <footer className="footer">SMART RESULTS VIEWER <span>STUDENT PERFORMANCE, MADE CLEAR.</span></footer>
       </main>
-
-      <footer className="site-footer"><div className="footer-brand">N<span>.</span> <strong>CAMPUS NOTICEBOARD</strong></div><span>KEEPING OUR CAMPUS CONNECTED.</span><div className="footer-status"><span className="online-dot" /> {dataSource.toUpperCase()}</div></footer>
-      <div className="refresh-note" title={dataSource}>↻ Updates automatically every 15 seconds</div>
-      {notice && <div className="toast" role="status">✓ {notice}</div>}
-      {formOpen && <AdminForm onClose={() => setFormOpen(false)} onSubmit={handlePublish} saving={saving} />}
+      {notice && <div className="toast">{notice}</div>}
     </div>
   );
 }
+export default App;
