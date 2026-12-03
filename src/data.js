@@ -1,44 +1,55 @@
-export const DAYS = [
-  { value: 0, short: 'Sun', name: 'Sunday' },
-  { value: 1, short: 'Mon', name: 'Monday' },
-  { value: 2, short: 'Tue', name: 'Tuesday' },
-  { value: 3, short: 'Wed', name: 'Wednesday' },
-  { value: 4, short: 'Thu', name: 'Thursday' },
-  { value: 5, short: 'Fri', name: 'Friday' },
-  { value: 6, short: 'Sat', name: 'Saturday' },
+import axios from 'axios';
+
+const API_URL = '/api/announcements';
+const STORAGE_KEY = 'campus-noticeboard-announcements';
+
+export const CATEGORIES = ['Academic', 'Events', 'General'];
+
+export const starterAnnouncements = [
+  { id: 1, title: 'Registration for second semester is now open', content: 'Students are reminded to complete their course registration through the student portal. Please review your course selections before the deadline.', category: 'Academic', author: 'Academic Affairs', createdAt: '2026-12-02T09:15:00.000Z' },
+  { id: 2, title: 'Faculty of Computing project exhibition', content: 'Join us to explore student projects, meet the teams and see practical ideas built across the faculty. All students are welcome.', category: 'Events', author: 'Faculty Office', createdAt: '2026-12-01T13:30:00.000Z' },
+  { id: 3, title: 'Library opening hours during revision week', content: 'The main library will remain open later than usual throughout revision week. Kindly bring your student ID when accessing the reading areas.', category: 'General', author: 'Library Services', createdAt: '2026-11-30T08:00:00.000Z' },
 ];
 
-export const TYPES = ['class', 'assignment', 'deadline', 'personal'];
-export const STORAGE_KEY = 'campus-week-react-v2';
+function readLocal() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+    return Array.isArray(saved) ? saved : starterAnnouncements;
+  } catch { return starterAnnouncements; }
+}
+function writeLocal(items) { localStorage.setItem(STORAGE_KEY, JSON.stringify(items)); }
 
-export function localDateString(date = new Date()) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
+export async function getAnnouncements() {
+  try {
+    const response = await axios.get(API_URL, { timeout: 1800 });
+    const items = Array.isArray(response.data) ? response.data : [];
+    writeLocal(items);
+    return { items, source: 'json-server' };
+  } catch { return { items: readLocal(), source: 'local-storage' }; }
 }
 
-export function makeId() {
-  return globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+export async function createAnnouncement(payload) {
+  try {
+    const response = await axios.post(API_URL, payload, { timeout: 1800 });
+    const current = readLocal().filter((item) => String(item.id) !== String(response.data.id));
+    writeLocal([response.data, ...current]);
+    return { item: response.data, source: 'json-server' };
+  } catch {
+    const item = { ...payload, id: Date.now() };
+    writeLocal([item, ...readLocal()]);
+    return { item, source: 'local-storage' };
+  }
 }
 
-export class StudyItem {
-  constructor({ id, title, type, day, date, time = '', note = '', completed = false }) {
-    this.id = id || makeId();
-    this.title = title.trim();
-    this.type = type;
-    this.day = Number(day);
-    this.date = date;
-    this.time = time;
-    this.note = note.trim();
-    this.completed = Boolean(completed);
-  }
+export async function deleteAnnouncement(id) {
+  try { await axios.delete(`${API_URL}/${id}`, { timeout: 1800 }); } catch {}
+  const remaining = readLocal().filter((item) => String(item.id) !== String(id));
+  writeLocal(remaining);
+  return remaining;
+}
 
-  get dateObject() {
-    const [year, month, day] = this.date.split('-').map(Number);
-    return new Date(year, month - 1, day);
-  }
-
-  get isDue() { return this.date === localDateString(); }
-  get isOverdue() { return !this.completed && this.date < localDateString(); }
+export function formatTimestamp(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'Recently posted';
+  return new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }).format(date);
 }
