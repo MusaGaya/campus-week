@@ -1,126 +1,159 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { DAYS, STORAGE_KEY, StudyItem } from './data.js';
-import WeekStamp from './components/WeekStamp.jsx';
-import StatCard from './components/StatCard.jsx';
-import PlannerItem from './components/PlannerItem.jsx';
-import ItemForm from './components/ItemForm.jsx';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { CATEGORIES, createAnnouncement, deleteAnnouncement, formatTimestamp, getAnnouncements } from './data.js';
 
-function readSavedItems() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-    return saved.map((entry) => new StudyItem(entry));
-  } catch (error) {
-    console.warn('Could not read saved planner items:', error);
-    return [];
-  }
+const categoryIcons = { Academic: '▤', Events: '✳', General: '◉' };
+
+function AnnouncementCard({ announcement, adminMode, onDelete }) {
+  const category = announcement.category || 'General';
+  return (
+    <article className="announcement-card">
+      <div className="card-accent" />
+      <div className="card-content">
+        <div className="card-meta">
+          <span className={`category-pill category-${category.toLowerCase()}`}>
+            <span>{categoryIcons[category] || '◉'}</span>{category}
+          </span>
+          <time dateTime={announcement.createdAt}>{formatTimestamp(announcement.createdAt)}</time>
+        </div>
+        <h3>{announcement.title}</h3>
+        <p className="announcement-copy">{announcement.content}</p>
+        <div className="card-footer">
+          <div className="author-avatar">{(announcement.author || 'C').trim().charAt(0).toUpperCase()}</div>
+          <span>Posted by <strong>{announcement.author || 'Campus Admin'}</strong></span>
+          {adminMode && <button className="delete-button" onClick={() => onDelete(announcement.id)} aria-label={`Delete ${announcement.title}`}>Delete</button>}
+        </div>
+      </div>
+    </article>
+  );
 }
 
-function getWeekNumber(date) {
-  const yearStart = new Date(date.getFullYear(), 0, 1);
-  return Math.ceil((((date - yearStart) / 86400000) + yearStart.getDay() + 1) / 7);
+function AdminForm({ onClose, onSubmit, saving }) {
+  const [form, setForm] = useState({ title: '', content: '', category: 'Academic', author: '' });
+  const [error, setError] = useState('');
+  const change = (event) => setForm((current) => ({ ...current, [event.target.name]: event.target.value }));
+  const submit = async (event) => {
+    event.preventDefault();
+    if (form.title.trim().length < 4 || form.content.trim().length < 12) {
+      setError('Add a clear title and a little more detail before publishing.');
+      return;
+    }
+    if (!form.author.trim()) {
+      setError('Please enter the office or person posting this announcement.');
+      return;
+    }
+    setError('');
+    await onSubmit({ ...form, title: form.title.trim(), content: form.content.trim(), author: form.author.trim(), createdAt: new Date().toISOString() });
+  };
+  return (
+    <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+      <section className="admin-modal" role="dialog" aria-modal="true" aria-labelledby="admin-title">
+        <div className="modal-heading">
+          <div><span className="eyebrow">ADMINISTRATION</span><h2 id="admin-title">Post an update<span>.</span></h2><p>Share an announcement with the campus community.</p></div>
+          <button className="icon-close" onClick={onClose} aria-label="Close form">×</button>
+        </div>
+        <form onSubmit={submit}>
+          <label htmlFor="announcement-title">Announcement title</label>
+          <input id="announcement-title" name="title" value={form.title} onChange={change} placeholder="e.g. Registration deadline extended" maxLength="100" required />
+          <label htmlFor="announcement-content">Details</label>
+          <textarea id="announcement-content" name="content" value={form.content} onChange={change} placeholder="Write the important information students need to know…" rows="5" maxLength="500" required />
+          <div className="form-row">
+            <div><label htmlFor="announcement-category">Category</label><select id="announcement-category" name="category" value={form.category} onChange={change}>{CATEGORIES.map((category) => <option key={category}>{category}</option>)}</select></div>
+            <div><label htmlFor="announcement-author">Posted by</label><input id="announcement-author" name="author" value={form.author} onChange={change} placeholder="e.g. Student Affairs" maxLength="45" required /></div>
+          </div>
+          {error && <p className="form-error" role="alert">{error}</p>}
+          <div className="modal-actions"><button type="button" className="button-quiet" onClick={onClose}>Cancel</button><button type="submit" className="button-primary" disabled={saving}>{saving ? 'Publishing…' : 'Publish announcement'} <span>↗</span></button></div>
+        </form>
+      </section>
+    </div>
+  );
 }
 
 export default function App() {
-  const [items, setItems] = useState(readSavedItems);
-  const [activeDay, setActiveDay] = useState('all');
-  const [activeType, setActiveType] = useState('all');
+  const [announcements, setAnnouncements] = useState([]);
+  const [category, setCategory] = useState('All');
+  const [search, setSearch] = useState('');
+  const [adminMode, setAdminMode] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
-  const [editingItem, setEditingItem] = useState(null);
-  const [savedStatus, setSavedStatus] = useState('SAVED ON THIS DEVICE');
-  const today = new Date();
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [lastUpdated, setLastUpdated] = useState(new Date());
+  const [dataSource, setDataSource] = useState('Checking connection');
+  const [notice, setNotice] = useState('');
+
+  const refresh = useCallback(async (showLoading = false) => {
+    if (showLoading) setLoading(true);
+    const result = await getAnnouncements();
+    setAnnouncements(result.items);
+    setDataSource(result.source === 'json-server' ? 'Connected to JSON Server' : 'Saved on this device');
+    setLastUpdated(new Date());
+    setLoading(false);
+  }, []);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-    setSavedStatus('SAVED ON THIS DEVICE');
-  }, [items]);
+    refresh(true);
+    const intervalId = window.setInterval(() => refresh(false), 15000);
+    return () => window.clearInterval(intervalId);
+  }, [refresh]);
 
-  const visibleItems = useMemo(() => items
-    .filter((item) => activeDay === 'all' || item.day === Number(activeDay))
-    .filter((item) => activeType === 'all' || item.type === activeType)
-    .sort((a, b) => {
-      if (a.completed !== b.completed) return Number(a.completed) - Number(b.completed);
-      if (a.date !== b.date) return a.date.localeCompare(b.date);
-      return (a.time || '99:99').localeCompare(b.time || '99:99');
-    }), [items, activeDay, activeType]);
+  const visibleAnnouncements = useMemo(() => announcements
+    .filter((item) => category === 'All' || item.category === category)
+    .filter((item) => {
+      const query = search.trim().toLowerCase();
+      return !query || [item.title, item.content, item.author, item.category].some((value) => String(value || '').toLowerCase().includes(query));
+    })
+    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)), [announcements, category, search]);
 
-  const stats = items.reduce((summary, item) => {
-    summary.total += 1;
-    if (item.completed) summary.completed += 1;
-    if (!item.completed && (item.isDue || item.isOverdue)) summary.attention += 1;
-    return summary;
-  }, { total: 0, completed: 0, attention: 0 });
-
-  const openNewForm = () => { setEditingItem(null); setFormOpen(true); };
-  const openEditForm = (item) => { setEditingItem(item); setFormOpen(true); };
-  const closeForm = () => { setFormOpen(false); setEditingItem(null); };
-
-  const saveItem = (formValues) => {
-    const existing = items.find((item) => item.id === editingItem?.id);
-    const nextItem = new StudyItem({ ...formValues, id: editingItem?.id, completed: existing?.completed ?? false });
-    if (editingItem) {
-      setItems((current) => current.map((item) => item.id === editingItem.id ? nextItem : item));
-    } else {
-      setItems((current) => [...current, nextItem]);
-    }
-    closeForm();
+  const handlePublish = async (payload) => {
+    setSaving(true);
+    try {
+      await createAnnouncement(payload);
+      await refresh(false);
+      setFormOpen(false);
+      setNotice('Announcement published successfully.');
+    } finally { setSaving(false); }
   };
 
-  const toggleItem = (id) => {
-    setItems((current) => current.map((item) => item.id === id ? new StudyItem({ ...item, completed: !item.completed }) : item));
+  const handleDelete = async (id) => {
+    if (!window.confirm('Delete this announcement from the noticeboard?')) return;
+    const remaining = await deleteAnnouncement(id);
+    setAnnouncements(remaining);
+    setNotice('Announcement deleted.');
   };
 
-  const deleteItem = (id) => {
-    const target = items.find((item) => item.id === id);
-    if (!target || !window.confirm(`Remove “${target.title}” from your planner?`)) return;
-    let nextItems = [...items];
-    const index = nextItems.findIndex((item) => item.id === id);
-    if (index !== -1) nextItems.splice(index, 1);
-    setItems(nextItems);
-  };
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timeout = window.setTimeout(() => setNotice(''), 3200);
+    return () => window.clearTimeout(timeout);
+  }, [notice]);
 
-  const logDaySummary = () => {
-    const counts = {};
-    DAYS.forEach((day) => { counts[day.name] = items.filter((item) => item.day === day.value).length; });
-    console.table(counts);
-    setSavedStatus('DAY SUMMARY LOGGED');
-  };
-
-  const dayLabel = activeDay === 'all' ? 'ALL DAYS' : DAYS[Number(activeDay)].name.toUpperCase();
-  const listLabel = activeType === 'all' ? dayLabel : `${dayLabel} · ${activeType.toUpperCase()}S`;
-  const todayLabel = today.toLocaleDateString('en', { weekday: 'short', month: 'short', day: 'numeric' }).toUpperCase();
-  const dateLine = today.toLocaleDateString('en', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).toUpperCase();
+  const updatedLabel = lastUpdated.toLocaleTimeString('en', { hour: 'numeric', minute: '2-digit' });
 
   return (
-    <>
-      <div className="page-shell">
-        <aside className="sidebar">
-          <a className="brand" href="#top" aria-label="Campus Week home"><span className="brand-mark">cw<span>.</span></span><span className="brand-name">CAMPUS WEEK</span></a>
-          <div className="semester-note"><p className="eyebrow">A LITTLE MORE FOCUSED</p><p>Make room for<br />what matters.</p></div>
-          <nav className="side-nav" aria-label="Main navigation"><a className="nav-link active" href="#planner"><span className="nav-icon">▦</span> My planner</a><a className="nav-link" href="#overview"><span className="nav-icon">◷</span> Overview</a></nav>
-          <div className="sidebar-bottom"><div className="quote-mark">“</div><p className="sidebar-quote">Small steps, done consistently, become big things.</p><div className="sidebar-caption">A NOTE TO YOUR FUTURE SELF</div><div className="sidebar-rule" /><div className="sidebar-caption">REACT EDITION · 2026</div></div>
-        </aside>
-        <main className="main-content" id="top">
-          <header className="topbar"><div className="breadcrumb">WORKSPACE <span>/</span> MY PLANNER</div><div className="today-chip"><span className="live-dot" /> {todayLabel}</div></header>
-          <section className="welcome-row"><div><p className="eyebrow">{dateLine}</p><h1>Your week,<br /><span>in good order.</span></h1><p className="intro">A clear view of your classes, assignments and everything in between.</p></div><WeekStamp weekNumber={String(getWeekNumber(today)).padStart(2, '0')} /></section>
-          <section className="stats-grid" id="overview" aria-label="Planner overview">
-            <StatCard label="ON YOUR PLANNER" value={stats.total} foot="All scheduled items" />
-            <StatCard label="COMPLETED" value={stats.completed} foot={`${stats.total ? Math.round((stats.completed / stats.total) * 100) : 0}% of your planner`} accent />
-            <StatCard label="NEEDS ATTENTION" value={stats.attention} foot="Due today or overdue" />
-          </section>
-          <section className="planner-section" id="planner">
-            <div className="section-heading"><div><p className="eyebrow">PLAN IT. DO IT. MOVE FORWARD.</p><h2>The study list<span className="heading-period">.</span></h2></div><button className="add-button" onClick={openNewForm}><span>＋</span> Add an item</button></div>
-            <div className="toolbar"><div className="day-filters" aria-label="Filter by day">
-              <button className={`day-filter ${activeDay === 'all' ? 'selected' : ''}`} onClick={() => setActiveDay('all')}>All</button>
-              {DAYS.map((day) => <button key={day.value} className={`day-filter ${activeDay === String(day.value) ? 'selected' : ''}`} onClick={() => setActiveDay(String(day.value))}>{day.short}</button>)}
-            </div><div className="type-filter-wrap"><label className="sr-only" htmlFor="type-filter">Filter by type</label><select id="type-filter" value={activeType} onChange={(event) => setActiveType(event.target.value)}><option value="all">All types</option><option value="class">Classes</option><option value="assignment">Assignments</option><option value="deadline">Deadlines</option><option value="personal">Personal</option></select></div></div>
-            <div className="list-meta"><span>{listLabel}</span><span>{visibleItems.length} {visibleItems.length === 1 ? 'ITEM' : 'ITEMS'}</span></div>
-            {visibleItems.length > 0 ? <div className="study-list">{visibleItems.map((item) => <PlannerItem key={item.id} item={item} onToggle={toggleItem} onEdit={openEditForm} onDelete={deleteItem} />)}</div> : <div className="empty-state"><div className="empty-icon">✳</div><h3>Nothing on the list. Yet.</h3><p>Add a class, assignment or deadline to get your week moving.</p><button className="text-button" onClick={openNewForm}>Add your first item <span>↗</span></button></div>}
-          </section>
-          <footer className="footer"><span>MADE FOR A BETTER STUDY WEEK <span className="footer-dot">●</span> REACT + LOCAL STORAGE</span><span>{savedStatus}</span></footer>
-          <div className="concept-tools"><span>Need a quick breakdown for your review?</span><button className="text-button" onClick={logDaySummary}>Log day summary <span>↗</span></button></div>
-        </main>
-      </div>
-      <ItemForm open={formOpen} item={editingItem} onClose={closeForm} onSave={saveItem} />
-    </>
+    <div className="app-shell">
+      <header className="site-header">
+        <a className="brand" href="#home" aria-label="Campus Noticeboard home"><span className="brand-symbol">N<span>.</span></span><span className="brand-copy">CAMPUS<span>NOTICEBOARD</span></span></a>
+        <div className="header-right"><span className="campus-label"><span className="online-dot" /> CAMPUS UPDATES</span><button className={`admin-toggle ${adminMode ? 'admin-active' : ''}`} onClick={() => setAdminMode((current) => !current)}>{adminMode ? 'Admin mode on' : 'Admin access'} <span>⌄</span></button></div>
+      </header>
+
+      <main id="home">
+        <section className="hero">
+          <div className="hero-copy"><div className="hero-kicker"><span /> YOUR CAMPUS. YOUR COMMUNITY.</div><h1>Good things<br />happen <em>here.</em></h1><p>Stay in the loop with the latest announcements, campus events and important updates.</p><div className="hero-bottom"><span className="hero-index">01 <i /> THE NOTICEBOARD</span><span className="hero-scroll">SCROLL TO EXPLORE ↓</span></div></div>
+          <div className="hero-art" aria-hidden="true"><div className="art-circle circle-one" /><div className="art-circle circle-two" /><div className="art-note note-one"><span>✳</span><b>STAY<br />INFORMED</b></div><div className="art-note note-two"><span>↗</span><b>WHAT'S<br />HAPPENING</b></div><div className="art-center"><span className="art-center-small">CAMPUS</span><strong>BOARD</strong><span className="art-center-line" /><span className="art-center-bottom">UPDATES THAT MATTER</span></div><div className="art-spark">✳</div></div>
+        </section>
+
+        <section className="notice-section" aria-labelledby="feed-title">
+          <div className="section-top"><div><span className="eyebrow">THE LATEST FROM AROUND CAMPUS</span><h2 id="feed-title">Noticeboard<span>.</span></h2></div><div className="feed-status"><span className="online-dot" /> AUTO-REFRESH ON <small>· 15 SEC</small></div></div>
+          <div className="notice-controls"><div className="category-tabs" aria-label="Filter announcements by category"><button className={category === 'All' ? 'tab-active' : ''} onClick={() => setCategory('All')}>All updates <span>{announcements.length}</span></button>{CATEGORIES.map((name) => <button key={name} className={category === name ? 'tab-active' : ''} onClick={() => setCategory(name)}>{name}</button>)}</div><div className="search-and-admin"><label className="search-box"><span>⌕</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search announcements…" aria-label="Search announcements" /><kbd>⌘ K</kbd></label>{adminMode && <button className="button-primary post-button" onClick={() => setFormOpen(true)}>＋ New post</button>}</div></div>
+          <div className="feed-caption"><span>SHOWING {visibleAnnouncements.length} {visibleAnnouncements.length === 1 ? 'ANNOUNCEMENT' : 'ANNOUNCEMENTS'}</span><span>LAST CHECKED {updatedLabel.toUpperCase()}</span></div>
+
+          {loading ? <div className="loading-state"><span className="loading-spinner" /> Loading campus updates…</div> : visibleAnnouncements.length ? <div className="announcement-grid">{visibleAnnouncements.map((item) => <AnnouncementCard key={item.id} announcement={item} adminMode={adminMode} onDelete={handleDelete} />)}</div> : <div className="empty-state"><span>✳</span><h3>No announcements found.</h3><p>Try another search or choose a different category.</p><button onClick={() => { setSearch(''); setCategory('All'); }}>Clear filters</button></div>}
+        </section>
+      </main>
+
+      <footer className="site-footer"><div className="footer-brand">N<span>.</span> <strong>CAMPUS NOTICEBOARD</strong></div><span>KEEPING OUR CAMPUS CONNECTED.</span><div className="footer-status"><span className="online-dot" /> {dataSource.toUpperCase()}</div></footer>
+      <div className="refresh-note" title={dataSource}>↻ Updates automatically every 15 seconds</div>
+      {notice && <div className="toast" role="status">✓ {notice}</div>}
+      {formOpen && <AdminForm onClose={() => setFormOpen(false)} onSubmit={handlePublish} saving={saving} />}
+    </div>
   );
 }
