@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f1e9">
+  <title>Campus Week — Study planner</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="page-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#" aria-label="Campus Week home"><span class="brand-mark">cw<span>.</span></span><span class="brand-name">campus week</span></a>
+      <div class="semester-note"><span class="eyebrow">YOUR PERSONAL PLANNER</span><p>A little structure<br>goes a long way.</p></div>
+      <nav class="side-nav" aria-label="Main navigation"><a class="nav-link active" href="#overview"><span class="nav-icon">▦</span> Overview</a><a class="nav-link" href="#schedule"><span class="nav-icon">▤</span> My week</a></nav>
+      <div class="sidebar-bottom"><div class="quote-mark">“</div><p class="sidebar-quote">Small steps, done consistently, add up.</p><span class="sidebar-caption">A NOTE TO SELF</span><div class="sidebar-rule"></div><span class="sidebar-caption">MADE FOR THE SEMESTER</span></div>
+    </aside>
+    <main class="main-content" id="overview">
+      <header class="topbar"><div class="breadcrumb">STUDENT SPACE <span>/</span> OVERVIEW</div><div class="today-chip"><span class="live-dot"></span><span id="todayLabel">TODAY</span></div></header>
+      <section class="welcome-row"><div><p class="eyebrow" id="dateLine">YOUR WEEK, AT A GLANCE</p><h1>Make room for<br><span>what matters.</span></h1><p class="intro">Classes, coursework and the little things you don't want to forget.</p></div><div class="week-stamp" aria-label="Weekly planner"><span class="stamp-top">FIELD NOTES</span><span class="stamp-number" id="weekNumber">01</span><span class="stamp-bottom">STUDY / PLAN / REPEAT</span></div></section>
+      <section class="stats-grid" aria-label="Study summary">
+        <article class="stat-card"><span class="stat-label">ON YOUR LIST</span><div class="stat-value" id="totalCount">00</div><span class="stat-foot">All study items</span></article>
+        <article class="stat-card"><span class="stat-label">COMPLETED</span><div class="stat-value" id="doneCount">00<span class="stat-unit"> / <span id="doneTotal">00</span></span></div><span class="stat-foot">One thing at a time</span></article>
+        <article class="stat-card stat-card-accent"><span class="stat-label">NEEDS ATTENTION</span><div class="stat-value" id="dueCount">00</div><span class="stat-foot">Overdue or due today</span></article>
+      </section>
+      <section class="planner-section" id="schedule">
+        <div class="section-heading"><div><p class="eyebrow">THE ACTUAL PLAN</p><h2>Your study list<span class="heading-period">.</span></h2></div><button class="add-button" id="openFormButton" type="button"><span>＋</span> Add to planner</button></div>
+        <div class="toolbar"><div class="day-filters" id="dayFilters" aria-label="Filter by day"><button class="day-filter selected" data-day="all" type="button">All days</button><button class="day-filter" data-day="1" type="button">Mon</button><button class="day-filter" data-day="2" type="button">Tue</button><button class="day-filter" data-day="3" type="button">Wed</button><button class="day-filter" data-day="4" type="button">Thu</button><button class="day-filter" data-day="5" type="button">Fri</button><button class="day-filter" data-day="6" type="button">Sat</button><button class="day-filter" data-day="0" type="button">Sun</button></div>
+          <label class="type-filter-wrap"><span class="sr-only">Filter by item type</span><select id="typeFilter"><option value="all">Every type</option><option value="class">Classes</option><option value="assignment">Assignments</option><option value="deadline">Deadlines</option><option value="personal">Personal</option></select></label></div>
+        <div class="list-meta"><span id="listLabel">ALL ITEMS</span><span id="itemCount">0 ITEMS</span></div><div class="study-list" id="studyList" aria-live="polite"></div>
+        <div class="empty-state" id="emptyState" hidden><span class="empty-icon">✳</span><h3>Nothing on this page yet.</h3><p>Add a class, assignment or deadline and it'll show up here.</p><button class="text-button" id="emptyAddButton" type="button">Add your first item <span>↗</span></button></div>
+      </section>
+      <footer class="footer"><span>CAMPUS WEEK <span class="footer-dot">•</span> A QUIETER WAY TO KEEP UP</span><span id="savedStatus">SAVED ON THIS DEVICE</span></footer>
+    </main>
+  </div>
+  <dialog class="planner-dialog" id="itemDialog"><form id="itemForm" class="item-form">
+    <div class="dialog-top"><div><p class="eyebrow" id="formEyebrow">ADD SOMETHING TO YOUR WEEK</p><h2 id="formTitle">New planner item<span>.</span></h2></div><button class="close-button" id="closeFormButton" type="button" aria-label="Close form">×</button></div>
+    <input type="hidden" id="itemId"><label class="field-label" for="itemTitle">What needs doing?</label><input class="text-input" id="itemTitle" name="title" maxlength="80" placeholder="e.g. CSC 301 — Data Structures" required>
+    <div class="form-grid"><div><label class="field-label" for="itemType">Type</label><select class="text-input" id="itemType" name="type"><option value="class">Class</option><option value="assignment">Assignment</option><option value="deadline">Deadline</option><option value="personal">Personal</option></select></div><div><label class="field-label" for="itemDay">Day</label><select class="text-input" id="itemDay" name="day" required><option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option><option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option><option value="0">Sunday</option></select></div></div>
+    <div class="form-grid"><div><label class="field-label" for="itemDate">Date</label><input class="text-input" id="itemDate" name="date" type="date" required></div><div><label class="field-label" for="itemTime">Time <span class="optional">(optional)</span></label><input class="text-input" id="itemTime" name="time" type="time"></div></div>
+    <label class="field-label" for="itemNote">A note to remember <span class="optional">(optional)</span></label><textarea class="text-input note-input" id="itemNote" name="note" rows="2" maxlength="180" placeholder="Room, topic, what to bring..."></textarea>
+    <div class="form-actions"><button class="cancel-button" id="cancelFormButton" type="button">Cancel</button><button class="save-button" type="submit" id="saveItemButton">Save item <span>↗</span></button></div>
+  </form></dialog>
+</body>
+</html>
