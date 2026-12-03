@@ -1,76 +1,91 @@
-# Campus Week — React Edition
+# Campus Digital Noticeboard
 
-A responsive weekly study planner for classes, assignments, deadlines and personal tasks. Built with React 18, JSX and Vite, with a warm editorial interface.
-
-## Run locally
-
-1. Install Node.js (LTS).
-2. Clone this repository and open the folder in VS Code.
-3. Run `npm install`.
-4. Run `npm run dev` and open the local URL printed by Vite (usually `http://localhost:5173`).
-
-To test a production build, run `npm run build`. The generated site is placed in `dist/`.
+A responsive, real-time-style campus announcement board built with **React, Tailwind CSS, Axios and JSON Server**. Students can browse campus updates, search announcements and filter by category. An admin view provides a simple form for publishing and deleting announcements.
 
 ## Features
 
-- Add, edit and delete classes, assignments, deadlines and personal tasks.
-- Filter the planner by weekday and item type.
-- Mark items complete and undo completion.
-- Sort unfinished items by date and time.
-- Dashboard totals for all items, completed items and due/overdue items.
-- Save planner items in browser `localStorage`.
-- Responsive desktop and mobile layout.
+- Announcement feed with publication timestamps and author names.
+- Three categories: Academic, Events and General.
+- Live search across announcement titles, details, authors and categories.
+- Category filtering and newest-first sorting.
+- Admin mode with a simple announcement publishing form and delete controls.
+- Automatic refresh every 15 seconds.
+- Responsive card-based layout with category colour coding.
+- Axios requests to a JSON Server API.
+- LocalStorage fallback so the noticeboard remains usable when the mock API is unavailable.
 
-## Required concepts demonstrated
+## Tech stack
 
-| Topic | Where to find it |
-|---|---|
-| Virtual DOM | React updates the rendered interface when component state changes. See `src/App.jsx`. |
-| State | `useState` manages planner items, filters and form state in `src/App.jsx`. |
-| Props | `StatCard`, `PlannerItem`, `ItemForm` and `WeekStamp` receive values and callbacks through props. |
-| JSX | All React UI is written in `.jsx` files. |
-| Functional components | `App`, `StatCard`, `PlannerItem` and `ItemForm`. |
-| Class components | `WeekStamp` in `src/components/WeekStamp.jsx`. |
-| Lifecycle | `componentDidMount()` in `WeekStamp` and `useEffect()` in `App.jsx` / `ItemForm.jsx`. |
-| Fragments | `<>...</>` in `App.jsx` and `ItemForm.jsx`. |
-| React event handlers | `onClick`, `onChange`, `onSubmit` and `onMouseDown` across components. |
-| Reusable components | `StatCard`, `PlannerItem`, `ItemForm` and `WeekStamp`. |
-| ES6 features | Classes, constructors, getters, destructuring, spread, template strings, optional chaining, modules and arrow functions. |
-| Scope | Component-local variables/state, function parameters and module-level exports. |
-| `let` / `const` | Used throughout; `let` appears in the copied-array deletion example. |
-| Arrow functions | Event handlers, callbacks and helper functions. |
-| `map()` | Rendering day filters and planner items; updating planner items. |
-| `filter()` | Filtering by day/type and finding counts. |
-| `reduce()` | Calculates dashboard statistics in `src/App.jsx`. |
-| `forEach()` | Builds a day-by-day summary in `logDaySummary()` in `src/App.jsx`. |
-| `splice()` | Removes an item from a copied array in `deleteItem()` in `src/App.jsx`. |
-| Objects | Study item data, component props and the summary accumulator object. |
+- HTML5, CSS3, JavaScript (ES6)
+- React 18 and JSX
+- Tailwind CSS
+- Axios
+- JSON Server
+- Vite
 
-### Virtual DOM note
+## Run the project locally
 
-The Virtual DOM is handled internally by React; you do not create it manually. When state changes, React compares the updated element tree with the previous one and applies the necessary changes to the browser DOM.
+1. Install Node.js (LTS).
+2. Clone this repository and open the project folder.
+3. Install packages:
 
-### Why the delete function copies the array first
+   ```bash
+   npm install
+   ```
 
-React state should be treated as immutable. The project creates a copy with `[...items]`, then calls `splice()` on that copy. This demonstrates `splice()` without mutating the existing state array.
+4. Start the React app and JSON Server together:
 
-## Suggested SIWES presentation
+   ```bash
+   npm run dev
+   ```
 
-1. Explain the problem: keeping track of classes and deadlines during a busy week.
-2. Demonstrate adding, editing, completing and deleting a planner item.
-3. Show the day and type filters and the dashboard counts updating.
-4. Refresh the page to demonstrate `localStorage` persistence.
-5. Explain `useState`, `useEffect`, props, JSX and reusable components.
-6. Point out the class component lifecycle method and the `map`, `filter`, `reduce`, `forEach` and `splice` examples.
+5. Open the Vite address shown in your terminal (usually `http://localhost:5173`).
 
-## Storage limitation
+Vite proxies `/api` requests to JSON Server on port `3001`. JSON Server reads and updates the sample data in `db.json`.
 
-Data is stored locally in the browser. It is not synced between devices, and clearing browser storage removes the saved planner data.
+## How the main logic works
+
+- `src/App.jsx` contains the main React app, category filters, search, admin mode and announcement cards.
+- `src/data.js` uses Axios to retrieve, create and delete announcements through the JSON Server API.
+- If the API is unavailable (for example, on a static deployment), the data layer uses browser LocalStorage as a fallback.
+- A React effect starts a 15-second `setInterval` refresh and clears it when the component unmounts.
+- React `useState` manages announcements, search text, selected category, admin mode and form visibility.
+- `useMemo` filters and sorts the visible announcement feed.
+- `useEffect` handles initial loading, automatic refresh and temporary success messages.
+
+## Build for production
+
+```bash
+npm run build
+npm run preview
+```
+
+Vite creates the production site in the `dist/` folder.
 
 ## Deployment
 
-The repository includes a GitHub Actions workflow for GitHub Pages. After the workflow succeeds, the site should be available at:
+### Netlify
+1. Import this GitHub repository into Netlify.
+2. Set the build command to `npm run build`.
+3. Set the publish directory to `dist`.
+4. Deploy.
+
+The static Netlify deployment uses LocalStorage fallback because JSON Server is a development mock API and is not hosted by the static site. To make announcements shared across all visitors in a live deployment, connect the Axios data layer to a hosted API service.
+
+### GitHub Pages
+The repository also includes a GitHub Actions workflow at `.github/workflows/deploy.yml`. Enable **Settings → Pages → Build and deployment → GitHub Actions**. The site is configured for the existing repository path:
 
 https://musagaya.github.io/campus-week/
 
-In GitHub, open **Settings → Pages** and set the build/deployment source to **GitHub Actions** if it is not already selected.
+## Notes for demonstration
+
+- Use the category buttons to filter Academic, Events and General announcements.
+- Search for a word from an announcement title or body.
+- Select **Admin access**, then **New post** to publish an announcement.
+- In local development, add an announcement and watch it appear in `db.json` through JSON Server.
+- Wait 15 seconds or refresh manually to see the feed refresh.
+- Stop JSON Server to demonstrate the LocalStorage fallback.
+
+## Project goal
+
+To provide students and faculty with a central, easy-to-use place to find important campus announcements and event updates.
