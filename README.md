@@ -1,91 +1,86 @@
-# Campus Digital Noticeboard
+# Smart Results Viewer
 
-A responsive, real-time-style campus announcement board built with **React, Tailwind CSS, Axios and JSON Server**. Students can browse campus updates, search announcements and filter by category. An admin view provides a simple form for publishing and deleting announcements.
+A responsive student results dashboard built with React, Tailwind CSS, Axios and Chart.js. It helps students review course grades, filter results by semester or course, and understand their academic performance through charts and summary statistics.
 
 ## Features
 
-- Announcement feed with publication timestamps and author names.
-- Three categories: Academic, Events and General.
-- Live search across announcement titles, details, authors and categories.
-- Category filtering and newest-first sorting.
-- Admin mode with a simple announcement publishing form and delete controls.
-- Automatic refresh every 15 seconds.
-- Responsive card-based layout with category colour coding.
-- Axios requests to a JSON Server API.
-- LocalStorage fallback so the noticeboard remains usable when the mock API is unavailable.
+- Search course results by course code, title, semester, score or grade.
+- Filter dynamically by semester and course.
+- Results table with colour-coded grades and grade points.
+- GPA performance line chart across semesters.
+- Doughnut chart showing grade distribution.
+- Summary cards for course count, average score, estimated GPA and pass rate.
+- Export the currently filtered results to CSV.
+- Axios requests to a JSON Server API during local development.
+- Sample data and LocalStorage fallback for static hosting.
+- Responsive desktop and mobile layout.
 
 ## Tech stack
 
-- HTML5, CSS3, JavaScript (ES6)
-- React 18 and JSX
-- Tailwind CSS
+- React 18 and JavaScript
+- Tailwind CSS and custom responsive CSS
+- Chart.js with react-chartjs-2
 - Axios
 - JSON Server
 - Vite
 
-## Run the project locally
+## Run locally
 
-1. Install Node.js (LTS).
-2. Clone this repository and open the project folder.
-3. Install packages:
+1. Install Node.js LTS.
+2. Clone this repository and open the folder.
+3. Install dependencies:
 
-   ```bash
+   \`\`\`bash
    npm install
-   ```
+   \`\`\`
 
-4. Start the React app and JSON Server together:
+4. Start the React app and JSON Server:
 
-   ```bash
+   \`\`\`bash
    npm run dev
-   ```
+   \`\`\`
 
-5. Open the Vite address shown in your terminal (usually `http://localhost:5173`).
+5. Open the Vite URL shown in your terminal (usually \`http://localhost:5173\`).
 
-Vite proxies `/api` requests to JSON Server on port `3001`. JSON Server reads and updates the sample data in `db.json`.
+Vite proxies \`/api\` requests to JSON Server on port \`3001\`. JSON Server reads the sample results from \`db.json\`.
 
-## How the main logic works
+## How it works
 
-- `src/App.jsx` contains the main React app, category filters, search, admin mode and announcement cards.
-- `src/data.js` uses Axios to retrieve, create and delete announcements through the JSON Server API.
-- If the API is unavailable (for example, on a static deployment), the data layer uses browser LocalStorage as a fallback.
-- A React effect starts a 15-second `setInterval` refresh and clears it when the component unmounts.
-- React `useState` manages announcements, search text, selected category, admin mode and form visibility.
-- `useMemo` filters and sorts the visible announcement feed.
-- `useEffect` handles initial loading, automatic refresh and temporary success messages.
+- \`src/App.jsx\` contains the dashboard, search and filters, summary cards, charts and results table.
+- \`src/data.js\` contains the sample student records, Axios fetching, grade-point helpers and CSV export.
+- \`db.json\` provides the local JSON Server dataset.
+- When the API is unavailable (such as on GitHub Pages), the app uses saved LocalStorage records or its built-in sample dataset.
+- Chart.js renders the semester GPA trend and grade distribution.
 
-## Build for production
+## Build
 
-```bash
+\`\`\`bash
 npm run build
 npm run preview
-```
+\`\`\`
 
-Vite creates the production site in the `dist/` folder.
+Vite writes the production site to \`dist/\`.
 
 ## Deployment
 
-### Netlify
-1. Import this GitHub repository into Netlify.
-2. Set the build command to `npm run build`.
-3. Set the publish directory to `dist`.
-4. Deploy.
+The repository includes a GitHub Actions workflow at \`.github/workflows/deploy.yml\`.
 
-The static Netlify deployment uses LocalStorage fallback because JSON Server is a development mock API and is not hosted by the static site. To make announcements shared across all visitors in a live deployment, connect the Axios data layer to a hosted API service.
+1. Open **Settings → Pages**.
+2. Set the source to **GitHub Actions**.
+3. Push changes to \`main\`; the workflow builds and deploys the \`dist/\` folder.
 
-### GitHub Pages
-The repository also includes a GitHub Actions workflow at `.github/workflows/deploy.yml`. Enable **Settings → Pages → Build and deployment → GitHub Actions**. The site is configured for the existing repository path:
+Project URL:
 
 https://musagaya.github.io/campus-week/
 
-## Notes for demonstration
+## Demo notes
 
-- Use the category buttons to filter Academic, Events and General announcements.
-- Search for a word from an announcement title or body.
-- Select **Admin access**, then **New post** to publish an announcement.
-- In local development, add an announcement and watch it appear in `db.json` through JSON Server.
-- Wait 15 seconds or refresh manually to see the feed refresh.
-- Stop JSON Server to demonstrate the LocalStorage fallback.
+- Use the semester and course selectors to filter the results.
+- Search for a course code such as \`CSC 301\`.
+- Review the GPA trend and grade distribution charts.
+- Export the filtered table with **Export CSV**.
+- The displayed academic records are fictional sample data for demonstration only. They are not official university results.
 
 ## Project goal
 
-To provide students and faculty with a central, easy-to-use place to find important campus announcements and event updates.
+To make academic performance easier to understand by presenting course results, grade distribution and semester progress in one clear dashboard.
