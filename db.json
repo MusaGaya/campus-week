@@ -1,7 +1,20 @@
 {
-  "announcements": [
-    {"id":1,"title":"Registration for second semester is now open","content":"Students are reminded to complete their course registration through the student portal. Please review your course selections before the deadline.","category":"Academic","author":"Academic Affairs","createdAt":"2026-12-02T09:15:00.000Z"},
-    {"id":2,"title":"Faculty of Computing project exhibition","content":"Join us to explore student projects, meet the teams and see practical ideas built across the faculty. All students are welcome.","category":"Events","author":"Faculty Office","createdAt":"2026-12-01T13:30:00.000Z"},
-    {"id":3,"title":"Library opening hours during revision week","content":"The main library will remain open later than usual throughout revision week. Kindly bring your student ID when accessing the reading areas.","category":"General","author":"Library Services","createdAt":"2026-11-30T08:00:00.000Z"}
+  "results": [
+    {"id":1,"courseCode":"CSC 301","courseTitle":"Data Structures and Algorithms","semester":"2025/2026 First","units":3,"score":78,"grade":"A"},
+    {"id":2,"courseCode":"CSC 303","courseTitle":"Operating Systems","semester":"2025/2026 First","units":3,"score":66,"grade":"B"},
+    {"id":3,"courseCode":"CSC 305","courseTitle":"Database Management Systems","semester":"2025/2026 First","units":3,"score":72,"grade":"A"},
+    {"id":4,"courseCode":"CSC 307","courseTitle":"Computer Networks","semester":"2025/2026 First","units":2,"score":58,"grade":"C"},
+    {"id":5,"courseCode":"MTH 301","courseTitle":"Numerical Analysis","semester":"2025/2026 First","units":3,"score":62,"grade":"B"},
+    {"id":6,"courseCode":"GST 301","courseTitle":"Entrepreneurship Studies","semester":"2025/2026 First","units":2,"score":81,"grade":"A"},
+    {"id":7,"courseCode":"CSC 302","courseTitle":"Software Engineering","semester":"2025/2026 Second","units":3,"score":74,"grade":"A"},
+    {"id":8,"courseCode":"CSC 304","courseTitle":"Artificial Intelligence","semester":"2025/2026 Second","units":3,"score":68,"grade":"B"},
+    {"id":9,"courseCode":"CSC 301","courseTitle":"Data Structures and Algorithms","semester":"2024/2025 Second","units":3,"score":55,"grade":"C"},
+    {"id":10,"courseCode":"CSC 303","courseTitle":"Operating Systems","semester":"2024/2025 Second","units":3,"score":47,"grade":"D"},
+    {"id":11,"courseCode":"MTH 301","courseTitle":"Numerical Analysis","semester":"2024/2025 Second","units":3,"score":64,"grade":"B"},
+    {"id":12,"courseCode":"GST 301","courseTitle":"Entrepreneurship Studies","semester":"2024/2025 Second","units":2,"score":43,"grade":"E"},
+    {"id":13,"courseCode":"CSC 305","courseTitle":"Database Management Systems","semester":"2024/2025 First","units":3,"score":39,"grade":"F"},
+    {"id":14,"courseCode":"CSC 307","courseTitle":"Computer Networks","semester":"2024/2025 First","units":2,"score":53,"grade":"C"},
+    {"id":15,"courseCode":"CSC 302","courseTitle":"Software Engineering","semester":"2024/2025 First","units":3,"score":71,"grade":"A"},
+    {"id":16,"courseCode":"CSC 304","courseTitle":"Artificial Intelligence","semester":"2024/2025 First","units":3,"score":61,"grade":"B"}
   ]
 }
