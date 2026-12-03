@@ -1,0 +1,7 @@
+{
+  "announcements": [
+    {"id":1,"title":"Registration for second semester is now open","content":"Students are reminded to complete their course registration through the student portal. Please review your course selections before the deadline.","category":"Academic","author":"Academic Affairs","createdAt":"2026-12-02T09:15:00.000Z"},
+    {"id":2,"title":"Faculty of Computing project exhibition","content":"Join us to explore student projects, meet the teams and see practical ideas built across the faculty. All students are welcome.","category":"Events","author":"Faculty Office","createdAt":"2026-12-01T13:30:00.000Z"},
+    {"id":3,"title":"Library opening hours during revision week","content":"The main library will remain open later than usual throughout revision week. Kindly bring your student ID when accessing the reading areas.","category":"General","author":"Library Services","createdAt":"2026-11-30T08:00:00.000Z"}
+  ]
+}
