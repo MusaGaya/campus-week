@@ -66,7 +66,7 @@ export default function App() {
   };
 
   const toggleItem = (id) => {
-    setItems((current) => current.map((item) => item.id === id ? { ...item, completed: !item.completed } : item));
+    setItems((current) => current.map((item) => item.id === id ? new StudyItem({ ...item, completed: !item.completed }) : item));
   };
 
   const deleteItem = (id) => {
