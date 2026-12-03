@@ -6,7 +6,7 @@ const categoryIcons = { Academic: '▤', Events: '✳', General: '◉' };
 function AnnouncementCard({ announcement, adminMode, onDelete }) {
   const category = announcement.category || 'General';
   return (
-    <article className="announcement-card">
+    <article className="announcement-card transition-transform duration-200">
       <div className="card-accent" />
       <div className="card-content">
         <div className="card-meta">
@@ -49,7 +49,7 @@ function AdminForm({ onClose, onSubmit, saving }) {
       <section className="admin-modal" role="dialog" aria-modal="true" aria-labelledby="admin-title">
         <div className="modal-heading">
           <div><span className="eyebrow">ADMINISTRATION</span><h2 id="admin-title">Post an update<span>.</span></h2><p>Share an announcement with the campus community.</p></div>
-          <button className="icon-close" onClick={onClose} aria-label="Close form">×</button>
+          <button className="icon-close transition-transform duration-200 hover:rotate-90" onClick={onClose} aria-label="Close form">×</button>
         </div>
         <form onSubmit={submit}>
           <label htmlFor="announcement-title">Announcement title</label>
@@ -132,7 +132,7 @@ export default function App() {
     <div className="app-shell">
       <header className="site-header">
         <a className="brand" href="#home" aria-label="Campus Noticeboard home"><span className="brand-symbol">N<span>.</span></span><span className="brand-copy">CAMPUS<span>NOTICEBOARD</span></span></a>
-        <div className="header-right"><span className="campus-label"><span className="online-dot" /> CAMPUS UPDATES</span><button className={`admin-toggle ${adminMode ? 'admin-active' : ''}`} onClick={() => setAdminMode((current) => !current)}>{adminMode ? 'Admin mode on' : 'Admin access'} <span>⌄</span></button></div>
+        <div className="header-right"><span className="campus-label"><span className="online-dot" /> CAMPUS UPDATES</span><button className={`admin-toggle transition-colors duration-200 ${adminMode ? 'admin-active' : ''}`} onClick={() => setAdminMode((current) => !current)}>{adminMode ? 'Admin mode on' : 'Admin access'} <span>⌄</span></button></div>
       </header>
 
       <main id="home">
@@ -146,7 +146,7 @@ export default function App() {
           <div className="notice-controls"><div className="category-tabs" aria-label="Filter announcements by category"><button className={category === 'All' ? 'tab-active' : ''} onClick={() => setCategory('All')}>All updates <span>{announcements.length}</span></button>{CATEGORIES.map((name) => <button key={name} className={category === name ? 'tab-active' : ''} onClick={() => setCategory(name)}>{name}</button>)}</div><div className="search-and-admin"><label className="search-box"><span>⌕</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search announcements…" aria-label="Search announcements" /><kbd>⌘ K</kbd></label>{adminMode && <button className="button-primary post-button" onClick={() => setFormOpen(true)}>＋ New post</button>}</div></div>
           <div className="feed-caption"><span>SHOWING {visibleAnnouncements.length} {visibleAnnouncements.length === 1 ? 'ANNOUNCEMENT' : 'ANNOUNCEMENTS'}</span><span>LAST CHECKED {updatedLabel.toUpperCase()}</span></div>
 
-          {loading ? <div className="loading-state"><span className="loading-spinner" /> Loading campus updates…</div> : visibleAnnouncements.length ? <div className="announcement-grid">{visibleAnnouncements.map((item) => <AnnouncementCard key={item.id} announcement={item} adminMode={adminMode} onDelete={handleDelete} />)}</div> : <div className="empty-state"><span>✳</span><h3>No announcements found.</h3><p>Try another search or choose a different category.</p><button onClick={() => { setSearch(''); setCategory('All'); }}>Clear filters</button></div>}
+          {loading ? <div className="loading-state"><span className="loading-spinner animate-spin" /> Loading campus updates…</div> : visibleAnnouncements.length ? <div className="announcement-grid">{visibleAnnouncements.map((item) => <AnnouncementCard key={item.id} announcement={item} adminMode={adminMode} onDelete={handleDelete} />)}</div> : <div className="empty-state"><span>✳</span><h3>No announcements found.</h3><p>Try another search or choose a different category.</p><button onClick={() => { setSearch(''); setCategory('All'); }}>Clear filters</button></div>}
         </section>
       </main>
 
